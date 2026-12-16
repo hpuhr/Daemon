@@ -644,6 +644,9 @@ static void R_LoadLightmaps( lump_t *l, const char *bspName )
 
 		for ( int i = 0; i < numLightmaps; i++ )
 		{
+			// with deluxe mapping the odd lightmaps hold light directions, not colours
+			bool isDeluxeMap = tr.worldDeluxeMapping && i % 2 == 1;
+
 			byte *lightMapBuffer = (byte*) ri.Hunk_AllocateTempMemory( sizeof( byte ) * internalLightMapSize * internalLightMapSize * 4 );
 
 			memset( lightMapBuffer, 128, internalLightMapSize * internalLightMapSize * 4 );
@@ -661,17 +664,28 @@ static void R_LoadLightmaps( lump_t *l, const char *bspName )
 					lightMapBuffer[( index * 4 ) + 2 ] = buf_p[( ( x + ( y * internalLightMapSize ) ) * 3 ) + 2 ];
 					lightMapBuffer[( index * 4 ) + 3 ] = 255;
 
-					R_ColorShiftLightingBytes( &lightMapBuffer[( index * 4 ) + 0 ] );
+					if ( !isDeluxeMap )
+					{
+						R_ColorShiftLightingBytes( &lightMapBuffer[( index * 4 ) + 0 ] );
+					}
 				}
 			}
 
 			imageParams_t imageParams = {};
-			imageParams.bits = lightMapBits;
+			imageParams.bits = isDeluxeMap ? deluxeMapBits : lightMapBits;
 			imageParams.filterType = filterType_t::FT_DEFAULT;
 			imageParams.wrapType = wrapTypeEnum_t::WT_CLAMP;
 
-			image_t *internalLightMap = R_CreateImage( va( "_internalLightMap%d", i ), (const byte **)&lightMapBuffer, internalLightMapSize, internalLightMapSize, 1, imageParams );
-			tr.lightmaps.push_back( internalLightMap );
+			image_t *internalLightMap = R_CreateImage( va( isDeluxeMap ? "_internalDeluxeMap%d" : "_internalLightMap%d", i ), (const byte **)&lightMapBuffer, internalLightMapSize, internalLightMapSize, 1, imageParams );
+
+			if ( isDeluxeMap )
+			{
+				tr.deluxemaps.push_back( internalLightMap );
+			}
+			else
+			{
+				tr.lightmaps.push_back( internalLightMap );
+			}
 
 			ri.Hunk_FreeTempMemory( lightMapBuffer );
 		}
