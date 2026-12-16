@@ -968,10 +968,10 @@ static void ParseTriangleSurface( dsurface_t* ds, drawVert_t* verts, bspSurface_
 
 	surf->shader = ShaderForShaderNum( ds->shaderNum );
 
-	/* Skip a nodraw surface, which may still be there for movement clipping. Ask the shader and not the
-	surface flags that the map compiler wrote, like the ioquake3 renderer, which draws a face or triangle
-	surface whatever these flags say. Some maps of Smokin' Guns have drawn surfaces whose flags say nodraw,
-	such as the doors of dm_steamboat. */
+	/* Skip a nodraw surface, which may still be there for movement clipping. Decide by the surfaceparm of
+	the parsed shader, not by the surface flags stored in the BSP. The ioquake3 renderer reads the stored
+	flags only for patches and never checks faces or triangle surfaces for nodraw. Some maps of Smokin'
+	Guns have drawn surfaces whose stored flags say nodraw, such as the doors of dm_steamboat. */
 	if ( surf->shader->surfaceFlags & SURF_NODRAW ) {
 		static surfaceType_t skipData = surfaceType_t::SF_SKIP;
 		surf->data = &skipData;
