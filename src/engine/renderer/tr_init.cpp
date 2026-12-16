@@ -858,6 +858,13 @@ ScreenshotCmd screenshotPNGRegistration("screenshotPNG", ssFormat_t::SSF_PNG, "p
 		glCullFace( GL_FRONT );
 		GL_Cull( CT_TWO_SIDED );
 
+		// Filter across the faces of cube maps: without it, each face is filtered on its own and a thin
+		// line shows along every edge of the skybox.
+		if ( GLEW_VERSION_3_2 || GLEW_ARB_seamless_cube_map )
+		{
+			glEnable( GL_TEXTURE_CUBE_MAP_SEAMLESS );
+		}
+
 		GL_CheckErrors();
 
 		glVertexAttrib4f( ATTR_INDEX_COLOR, 1, 1, 1, 1 );
