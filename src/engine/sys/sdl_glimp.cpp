@@ -1310,6 +1310,15 @@ static glConfiguration GLimp_ApplyCustomOptions( const int GLEWmajor, const glCo
 	return customConfiguration;
 }
 
+/* Whether SDL failed to create a context because the graphics driver ran out of memory: the X
+server answers BadAlloc, and EGL EGL_BAD_ALLOC, for instance when other programs fill the memory
+of the graphics card. */
+bool GLimp_IsOutOfGraphicsMemory( Str::StringRef sdlError )
+{
+	return sdlError.find( "BadAlloc" ) != Str::StringRef::npos
+		|| sdlError.find( "EGL_BAD_ALLOC" ) != Str::StringRef::npos;
+}
+
 static bool CreateWindowAndContext(
 	bool fullscreen, bool bordered,
 	Str::StringRef contextAdjective,
@@ -1328,7 +1337,21 @@ static bool CreateWindowAndContext(
 		logger.Warn( "Failed to initialize %s context - %s",
 			contextAdjective,
 			ContextDescription( customConfiguration ) );
-		logger.Warn( "SDL_GL_CreateContext failed: %s", SDL_GetError() );
+		const std::string error = SDL_GetError();
+		logger.Warn( "SDL_GL_CreateContext failed: %s", error );
+
+		/* A smaller mode may still get a context, but the fullscreen window keeps the size of the
+		display, and the game would draw in a corner of it. */
+		if ( GLimp_IsOutOfGraphicsMemory( error ) )
+		{
+			Sys::Error(
+				"The graphics card has no memory left for the game at %d×%d.\n\n"
+				"Other programs may be using most of its memory: close them and start the game\n"
+				"again, or set a lower resolution with r_mode.\n\n"
+				"The driver said: %s",
+				windowConfig.vidWidth, windowConfig.vidHeight, error );
+		}
+
 		return false;
 	}
 

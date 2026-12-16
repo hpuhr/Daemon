@@ -70,4 +70,5 @@ set(RENDERERLIST
 
 set(RENDERERTESTLIST
     ${ENGINE_DIR}/renderer/gl_shader_test.cpp
+    ${ENGINE_DIR}/sys/sdl_glimp_test.cpp
 )

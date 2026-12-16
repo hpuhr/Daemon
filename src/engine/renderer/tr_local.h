@@ -3047,6 +3047,7 @@ void GL_CompressedTexSubImage3D( GLenum target, GLint level, GLint xOffset, GLin
 	*/
 
 	bool GLimp_Init();
+	bool GLimp_IsOutOfGraphicsMemory( Str::StringRef sdlError );
 	void     GLimp_Shutdown();
 	void     GLimp_EndFrame();
 	void     GLimp_HandleCvars();
