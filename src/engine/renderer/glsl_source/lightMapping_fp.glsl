@@ -85,7 +85,25 @@ void main()
 
 	vec2 texCoords = var_TexCoords;
 
-	mat3 tangentToWorldMatrix = mat3(var_Tangent.xyz, var_Binormal.xyz, var_Normal.xyz);
+	vec3 surfaceNormal = var_Normal.xyz;
+
+	#if defined(USE_DELUXE_MAPPING)
+		// Compute light direction in world space from deluxe map.
+		vec4 deluxe = texture2D(u_DeluxeMap, var_TexLight);
+		vec3 lightDir = normalize(2.0 * deluxe.xyz - 1.0);
+
+		/* q3map2 stores the direction of the light on the side of the surface
+		that it lit. A normal that points away from that light is the back of a
+		two-sided surface, such as a fence with cull none, or a patch whose
+		normals the renderer made the other way round: turn it, or the surface
+		gets no static light at all. */
+		if ( dot( surfaceNormal, lightDir ) < 0.0 )
+		{
+			surfaceNormal = -surfaceNormal;
+		}
+	#endif
+
+	mat3 tangentToWorldMatrix = mat3(var_Tangent.xyz, var_Binormal.xyz, surfaceNormal);
 
 	#if defined(USE_RELIEF_MAPPING)
 		// Compute texcoords offset from heightmap.
@@ -130,12 +148,6 @@ void main()
 	vec4 color;
 	color.a = diffuse.a;
 
-	#if defined(USE_DELUXE_MAPPING)
-		// Compute light direction in world space from deluxe map.
-		vec4 deluxe = texture2D(u_DeluxeMap, var_TexLight);
-		vec3 lightDir = normalize(2.0 * deluxe.xyz - 1.0);
-	#endif
-	
 	float lightFactor = ColorModulateToLightFactor( u_ColorModulateColorGen );
 	#if defined(USE_LIGHT_MAPPING)
 		// Compute light color from world space lightmap.
@@ -184,7 +196,7 @@ void main()
 		*/
 
 		// Divide by cosine term to restore original light color.
-		lightColor /= clamp(dot(normalize(var_Normal), lightDir), 0.3, 1.0);
+		lightColor /= clamp(dot(normalize(surfaceNormal), lightDir), 0.3, 1.0);
 	#endif
 
 	// Blend static light.
