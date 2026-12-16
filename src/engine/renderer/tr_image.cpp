@@ -508,7 +508,8 @@ static void ResampleTexture( unsigned *in, int inwidth, int inheight, unsigned *
 	int      x, y;
 	unsigned *inrow, *inrow2;
 	unsigned frac, fracstep;
-	unsigned p1[ 2048 ], p2[ 2048 ];
+	// one entry per output column: a fixed size overflowed for pictures wider than 2048
+	std::vector<unsigned> p1( outwidth ), p2( outwidth );
 	byte     *pix1, *pix2, *pix3, *pix4;
 	vec3_t   n, n2, n3, n4;
 
