@@ -2918,7 +2918,8 @@ inline bool checkGLErrors()
 	*/
 	void GL_Bind( image_t *image );
 	void GL_Unbind( image_t *image );
-	GLuint64 BindAnimatedImage( int unit, const textureBundle_t *bundle );
+	// shaderTime: the entity's, which starts the animation, as Quake 3 did (0 for the world)
+	GLuint64 BindAnimatedImage( int unit, const textureBundle_t *bundle, float shaderTime = 0 );
 	void GL_BindProgram( ShaderProgramDescriptor* program );
 	GLuint64 GL_BindToTMU( int unit, image_t *image );
 	void GL_BindNullProgram();

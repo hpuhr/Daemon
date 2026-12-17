@@ -773,7 +773,8 @@ void Render_generic3D( shaderStage_t *pStage )
 	}
 	else
 	{
-		gl_genericShader->SetUniform_ColorMapBindless( BindAnimatedImage( 0, &pStage->bundle[TB_COLORMAP] ) );
+		gl_genericShader->SetUniform_ColorMapBindless(
+			BindAnimatedImage( 0, &pStage->bundle[TB_COLORMAP], backEnd.currentEntity->e.shaderTime ) );
 	}
 
 	gl_genericShader->SetUniform_TextureMatrix( tess.svars.texMatrices[ TB_COLORMAP ] );
@@ -1218,7 +1219,8 @@ void Render_screen( shaderStage_t *pStage )
 	gl_screenShader->SetUniform_ModelViewProjectionMatrix( glState.modelViewProjectionMatrix[ glState.stackIndex ] );
 
 	// bind u_CurrentMap
-	gl_screenShader->SetUniform_CurrentMapBindless( BindAnimatedImage( 0, &pStage->bundle[TB_COLORMAP] ) );
+	gl_screenShader->SetUniform_CurrentMapBindless(
+		BindAnimatedImage( 0, &pStage->bundle[TB_COLORMAP], backEnd.currentEntity->e.shaderTime ) );
 
 	Tess_DrawElements();
 

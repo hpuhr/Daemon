@@ -85,7 +85,7 @@ void GL_Unbind( image_t *image )
 	glBindTexture( image->type, 0 );
 }
 
-GLuint64 BindAnimatedImage( int unit, const textureBundle_t *bundle )
+GLuint64 BindAnimatedImage( int unit, const textureBundle_t *bundle, float shaderTime )
 {
 	int index;
 
@@ -110,7 +110,7 @@ GLuint64 BindAnimatedImage( int unit, const textureBundle_t *bundle )
 
 	// it is necessary to do this messy calc to make sure animations line up
 	// exactly with waveforms of the same frequency
-	index = Q_ftol( backEnd.refdef.floatTime * bundle->imageAnimationSpeed * FUNCTABLE_SIZE );
+	index = Q_ftol( ( backEnd.refdef.floatTime - shaderTime ) * bundle->imageAnimationSpeed * FUNCTABLE_SIZE );
 	index >>= FUNCTABLE_SIZE2;
 
 	if ( index < 0 )
