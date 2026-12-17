@@ -222,6 +222,9 @@ struct refimport_t {
 	void ( *IN_Init )( void* windowData );
 	void ( *IN_Shutdown )( );
 	void ( *IN_Restart )( );
+
+	// answers the window system during long loads
+	void ( *IN_KeepAlive )( );
 };
 
 // this is the only function actually exported at the linker level

@@ -1269,6 +1269,35 @@ void IN_Frame()
 	IN_ProcessEvents( dropInput );
 }
 
+/*
+===============
+IN_KeepAlive
+
+Lets SDL read the window system's events while a load holds up the frames, at most every 100 ms.
+The window then keeps answering the window manager, which otherwise calls it "not responding"
+after a few seconds and offers to force quit it. The events stay queued for IN_ProcessEvents.
+===============
+*/
+void IN_KeepAlive()
+{
+	static int lastPump = 0;
+
+	if ( !window )
+	{
+		return;
+	}
+
+	int now = Sys::Milliseconds();
+
+	if ( now - lastPump < 100 )
+	{
+		return;
+	}
+
+	lastPump = now;
+	SDL_PumpEvents();
+}
+
 void IN_DropInputsForFrame()
 {
 	dropInput = true;
