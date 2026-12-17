@@ -953,6 +953,14 @@ void ValidateVertex( srfVert_t* vertex, int vertexID, shader_t* shader ) {
 	}
 }
 
+// Texture coordinates from the "tcGen vector" of the shader, see ConvertTcGenVectors
+static void ApplyTcGenVector( srfVert_t* vertex, const shader_t* shader ) {
+	if ( shader->tcGenVector ) {
+		vertex->st[ 0 ] = DotProduct( vertex->xyz, shader->tcGenVectors[ 0 ] );
+		vertex->st[ 1 ] = DotProduct( vertex->xyz, shader->tcGenVectors[ 1 ] );
+	}
+}
+
 static void ParseTriangleSurface( dsurface_t* ds, drawVert_t* verts, bspSurface_t* surf, int* indexes ) {
 	int realLightmapNum = LittleLong( ds->lightmapNum );
 
@@ -1019,6 +1027,7 @@ static void ParseTriangleSurface( dsurface_t* ds, drawVert_t* verts, bspSurface_
 		cv->verts[ i ].lightmap[ 0 ] = LittleFloat( verts[ i ].lightmap[ 0 ] );
 		cv->verts[ i ].lightmap[ 1 ] = LittleFloat( verts[ i ].lightmap[ 1 ] );
 
+		ApplyTcGenVector( &cv->verts[ i ], surf->shader );
 		ValidateVertex( &cv->verts[i], ds->firstVert + i, surf->shader );
 
 		AddPointToBounds( cv->verts[ i ].xyz, cv->bounds[ 0 ], cv->bounds[ 1 ] );
@@ -1252,6 +1261,7 @@ static void ParseMesh( dsurface_t *ds, drawVert_t *verts, bspSurface_t *surf )
 		points[ i ].lightmap[ 0 ] = LittleFloat( verts[ i ].lightmap[ 0 ] );
 		points[ i ].lightmap[ 1 ] = LittleFloat( verts[ i ].lightmap[ 1 ] );
 
+		ApplyTcGenVector( &points[ i ], surf->shader );
 		ValidateVertex( &points[i], ds->firstVert + i, surf->shader );
 
 		for( int j = 0; j < 2; j++ ) {

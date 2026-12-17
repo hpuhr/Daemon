@@ -2972,6 +2972,8 @@ static bool ParseStage( shaderStage_t *stage, const char **text )
 				continue;
 			}
 
+			stage->tcGen_Vector = false;
+
 			if ( !Q_stricmp( token, "environment" ) )
 			{
 				//Log::Warn("texGen environment keyword not supported in shader '%s'", shader.name);
@@ -2986,6 +2988,20 @@ static bool ParseStage( shaderStage_t *stage, const char **text )
 			}
 			else if ( !Q_stricmp( token, "texture" ) || !Q_stricmp( token, "base" ) )
 			{
+				stage->tcGen_Lightmap = false;
+				stage->tcGen_Environment = false;
+			}
+			else if ( !Q_stricmp( token, "vector" ) )
+			{
+				if ( !ParseVector( text, 3, stage->tcGenVectors[ 0 ] ) || !ParseVector( text, 3, stage->tcGenVectors[ 1 ] ) )
+				{
+					SkipRestOfLine( text );
+					continue;
+				}
+
+				stage->tcGen_Vector = true;
+				stage->tcGen_Lightmap = false;
+				stage->tcGen_Environment = false;
 			}
 			// FIXME: this is a deprecated way of doing things
 			else if ( !Q_stricmp( token, "reflect" ) )
@@ -5988,6 +6004,114 @@ Returns a freshly allocated shader with all the needed info
 from the current global working shader
 =========================
 */
+/*
+"tcGen vector ( sx sy sz ) ( tx ty tz )" makes the texture coordinates of a stage the dot products of
+the vertex position with the two vectors. The renderer has one set of texture coordinates per vertex,
+so the BSP loader sets them from the vectors of the first stage that has some (shader.tcGenVectors),
+and each other stage with vectors gets a tcMod transform from those coordinates to its own. That is
+exact when its vectors lie in the plane of the first stage's vectors, as in the terrain blends of
+Smokin' Guns, which turn the same scale by 90, 180 or 270 degrees. Only BSP surfaces get the
+coordinates; models keep theirs.
+*/
+static void ConvertTcGenVectors()
+{
+	shaderStage_t *base = nullptr;
+
+	for ( size_t s = 0; s < numStages; s++ )
+	{
+		shaderStage_t *pStage = &stages[ s ];
+
+		if ( !pStage->active || !pStage->tcGen_Vector )
+		{
+			continue;
+		}
+
+		if ( !base )
+		{
+			base = pStage;
+			shader.tcGenVector = true;
+			VectorCopy( base->tcGenVectors[ 0 ], shader.tcGenVectors[ 0 ] );
+			VectorCopy( base->tcGenVectors[ 1 ], shader.tcGenVectors[ 1 ] );
+			continue;
+		}
+
+		// Express each vector of this stage in the base vectors: v = a * b0 + b * b1
+		const float *b0 = base->tcGenVectors[ 0 ], *b1 = base->tcGenVectors[ 1 ];
+		float g00 = DotProduct( b0, b0 ), g01 = DotProduct( b0, b1 ), g11 = DotProduct( b1, b1 );
+		float det = g00 * g11 - g01 * g01;
+
+		if ( fabsf( det ) < 1e-12f * std::max( g00 * g11, 1e-30f ) )
+		{
+			Log::Warn( "tcGen vector: parallel vectors in shader '%s'", shader.name );
+			continue;
+		}
+
+		float coef[ 2 ][ 2 ];
+		bool exact = true;
+
+		for ( int i = 0; i < 2; i++ )
+		{
+			const float *v = pStage->tcGenVectors[ i ];
+			float r0 = DotProduct( v, b0 ), r1 = DotProduct( v, b1 );
+			coef[ i ][ 0 ] = ( r0 * g11 - r1 * g01 ) / det;
+			coef[ i ][ 1 ] = ( r1 * g00 - r0 * g01 ) / det;
+
+			vec3_t rest;
+			VectorScale( b0, coef[ i ][ 0 ], rest );
+			VectorMA( rest, coef[ i ][ 1 ], b1, rest );
+			VectorSubtract( v, rest, rest );
+
+			if ( VectorLength( rest ) > 1e-3f * VectorLength( v ) )
+			{
+				exact = false;
+			}
+		}
+
+		if ( !exact )
+		{
+			Log::Warn( "tcGen vector: the vectors of stage %d are out of the plane of the first ones in shader '%s',"
+				" drawing an approximation", int( s ), shader.name );
+		}
+
+		textureBundle_t *bundle = &pStage->bundle[ 0 ];
+
+		if ( bundle->numTexMods == TR_MAX_TEXMODS )
+		{
+			Log::Warn( "tcGen vector: too many tcMods in stage %d of shader '%s'", int( s ), shader.name );
+			continue;
+		}
+
+		/* The last tcMod applies to the texture coordinates first (RB_CalcTexMatrix multiplies on the
+		right), and the vectors give the coordinates that the stage's own tcMods start from */
+		texModInfo_t *tmi = &bundle->texMods[ bundle->numTexMods++ ];
+		*tmi = {};
+		tmi->type = texMod_t::TMOD_TRANSFORM;
+		MatrixIdentity( tmi->matrix );
+		// s' = s * m[ 0 ] + t * m[ 4 ], t' = s * m[ 1 ] + t * m[ 5 ]
+		tmi->matrix[ 0 ] = coef[ 0 ][ 0 ];
+		tmi->matrix[ 4 ] = coef[ 0 ][ 1 ];
+		tmi->matrix[ 1 ] = coef[ 1 ][ 0 ];
+		tmi->matrix[ 5 ] = coef[ 1 ][ 1 ];
+	}
+
+	if ( !base )
+	{
+		return;
+	}
+
+	for ( size_t s = 0; s < numStages; s++ )
+	{
+		const shaderStage_t *pStage = &stages[ s ];
+
+		if ( pStage->active && !pStage->tcGen_Vector && !pStage->tcGen_Lightmap && !pStage->tcGen_Environment
+			&& pStage->type != stageType_t::ST_LIGHTMAP )
+		{
+			Log::Warn( "tcGen vector: stage %d of shader '%s' has no vectors but gets the coordinates"
+				" of the first stage with vectors", int( s ), shader.name );
+		}
+	}
+}
+
 static shader_t *FinishShader()
 {
 	if ( !shader.portalRange )
@@ -6004,6 +6128,8 @@ static shader_t *FinishShader()
 
 	numStages = MAX_SHADER_STAGES;
 	GroupActiveStages();
+
+	ConvertTcGenVectors();
 
 	if ( shader.forceLightMap && numStages == 1 ) {
 		shaderStage_t* pStage = &stages[0];
