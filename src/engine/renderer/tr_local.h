@@ -1021,6 +1021,8 @@ enum
 
 		bool        tcGen_Environment;
 		bool        tcGen_Lightmap;
+		bool        tcGen_Vector; // texture coordinates are dot products of the position with tcGenVectors
+		vec3_t      tcGenVectors[ 2 ];
 
 		Color::Color32Bit constantColor; // for CGEN_CONST and AGEN_CONST
 
@@ -1158,6 +1160,11 @@ enum
 		bool       forceOpaque;
 		bool       isSky;
 		skyParms_t     sky;
+
+		/* "tcGen vector" of the first stage that has one: the BSP loader sets the texture
+		coordinates of the surfaces to it, other stages with vectors get a transform from it */
+		bool       tcGenVector;
+		vec3_t     tcGenVectors[ 2 ];
 
 		float          portalRange; // distance to fog out at
 		bool       isPortal;
