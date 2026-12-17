@@ -291,9 +291,12 @@ void RE_AddRefEntityToScene( const refEntity_t *ent )
 		Sys::Drop("RE_AddRefEntityToScene: bad reType %s", Util::enum_str(ent->reType));
 	}
 
-	backEndEntities[ tr.smpFrame ][ r_numEntities ].e = *ent;
-
-	TransformEntity( &backEndEntities[tr.smpFrame][r_numEntities] );
+	trRefEntity_t &slot = backEndEntities[ tr.smpFrame ][ r_numEntities ];
+	slot.e = *ent;
+	// The slot keeps the transformFrame of whatever entity it held last, maybe from before a
+	// renderer restart, which set tr.frameCount back to 0: TransformEntity would skip it as done
+	slot.transformFrame = -1;
+	TransformEntity( &slot );
 
 	r_numEntities++;
 }
