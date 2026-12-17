@@ -440,6 +440,7 @@ INPUT
 void IN_Init(void *windowData);
 void IN_Frame();
 void IN_FrameEnd();
+void IN_KeepAlive();
 void IN_Restart();
 void IN_Shutdown();
 void IN_ShutdownJoystick();

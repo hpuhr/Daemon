@@ -250,6 +250,12 @@ void SCR_UpdateScreen()
 
 	recursive = 1;
 
+	// A load draws its screen from here, and between frames, so read the window events too
+	if ( cls.state < connstate_t::CA_ACTIVE )
+	{
+		IN_KeepAlive();
+	}
+
 #if defined(__APPLE__) && defined(BUILD_GRAPHICAL_CLIENT)
 	if ( cls.state == connstate_t::CA_LOADING )
 	{

@@ -1826,6 +1826,9 @@ image_t *R_FindImageFile( const char *imageName0, imageParams_t &imageParams )
 		return nullptr;
 	}
 
+	// Loading the images of a map can take longer than the window manager waits for an answer
+	ri.IN_KeepAlive();
+
 	std::string imageName = FS::Path::NormalizeSlashes( imageName0 );
 
 	unsigned hash = GenerateImageHashValue( imageName.c_str() );

@@ -42,6 +42,10 @@ void IN_FrameEnd()
 {
 }
 
+void IN_KeepAlive()
+{
+}
+
 void IN_Restart()
 {
 }

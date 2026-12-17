@@ -2230,6 +2230,7 @@ static bool CL_InitRef()
 	ri.IN_Init = IN_Init;
 	ri.IN_Shutdown = IN_Shutdown;
 	ri.IN_Restart = IN_Restart;
+	ri.IN_KeepAlive = IN_KeepAlive;
 
 	Log::Notice("Calling GetRefAPI…" );
 	ret = GetRefAPI( REF_API_VERSION, &ri );
