@@ -224,20 +224,41 @@ static void BlitMSAAToFBO( FBO_t* fbo, const GLbitfield mask ) {
 	R_BindFBO( GL_READ_FRAMEBUFFER, fbo );
 }
 
+/* Depth-faded stages read the depth, so they draw into the main FBO, not the MSAA one. A run of
+them stays there: copying both buffers there and back around each one (two full-screen blits)
+made a few dozen depth-faded sprites, such as burning molotov puddles, cost most of the frame,
+whether in view or not. The run ends at the next other stage or MSAA transition. */
+void EndDepthFadeRun() {
+	if ( backEnd.depthFadeInMain ) {
+		backEnd.depthFadeInMain = false;
+		BlitFBOToMSAA( tr.mainFBO[backEnd.currentMainFBO], GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+	}
+}
+
+void BeginDepthFadeRun() {
+	if ( glConfig.MSAA && !backEnd.depthFadeInMain ) {
+		BlitMSAAToFBO( tr.mainFBO[backEnd.currentMainFBO], GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+		backEnd.depthFadeInMain = true;
+	}
+}
+
 void TransitionMainToMSAA( const GLbitfield mask ) {
 	if ( glConfig.MSAA ) {
+		EndDepthFadeRun();
 		BlitFBOToMSAA( tr.mainFBO[backEnd.currentMainFBO], mask );
 	}
 }
 
 void TransitionMSAAToMain( const GLbitfield mask ) {
 	if ( glConfig.MSAA ) {
+		EndDepthFadeRun();
 		BlitMSAAToFBO( tr.mainFBO[backEnd.currentMainFBO], mask );
 	}
 }
 
 void BindMSAAOrMainFBO() {
 	if ( glConfig.MSAA ) {
+		EndDepthFadeRun();
 		R_BindFBO( tr.msaaFBO );
 	} else {
 		R_BindFBO( tr.mainFBO[backEnd.currentMainFBO] );
@@ -3661,6 +3682,8 @@ const RenderCommand *ClearBufferCommand::ExecuteSelf( ) const
 	backEnd.projection2D = false;
 
 	backEnd.dirtyDepthBuffer = false;
+	// both buffers are cleared below
+	backEnd.depthFadeInMain = false;
 
 	// set the modelview matrix for the viewer
 	SetViewportAndScissor();

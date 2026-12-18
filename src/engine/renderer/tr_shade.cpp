@@ -718,7 +718,7 @@ void Render_generic3D( shaderStage_t *pStage )
 	{
 		RB_PrepareForSamplingDepthMap();
 
-		TransitionMSAAToMain( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+		BeginDepthFadeRun();
 	}
 
 	// choose right shader program ----------------------------------
@@ -818,10 +818,6 @@ void Render_generic3D( shaderStage_t *pStage )
 	gl_genericShader->SetRequiredVertexPointers();
 
 	Tess_DrawElements();
-
-	if ( needDepthMap ) {
-		TransitionMainToMSAA( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
-	}
 
 	GL_CheckErrors();
 }
@@ -1782,6 +1778,11 @@ void Tess_StageIteratorColor()
 
 		Tess_ComputeColor( pStage );
 		Tess_ComputeTexMatrices( pStage );
+
+		if ( !pStage->hasDepthFade )
+		{
+			EndDepthFadeRun();
+		}
 
 		pStage->colorRenderer( pStage );
 

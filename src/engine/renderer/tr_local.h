@@ -2210,6 +2210,7 @@ enum
 		bool          isHyperspace;
 		trRefEntity_t     *currentEntity;
 		bool dirtyDepthBuffer;
+		bool depthFadeInMain = false; // in a run of depth-faded stages drawn into the main FBO
 		bool postDepthLightTileRendered = false;
 
 		bool          projection2D; // if true, drawstretchpic doesn't need to change modes
@@ -2933,6 +2934,8 @@ inline bool checkGLErrors()
 
 	void TransitionMainToMSAA( const GLbitfield mask );
 	void TransitionMSAAToMain( const GLbitfield mask );
+	void BeginDepthFadeRun();
+	void EndDepthFadeRun();
 	void BindMSAAOrMainFBO();
 
 	void GL_SetDefaultState();
