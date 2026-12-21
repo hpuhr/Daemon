@@ -52,6 +52,15 @@ static Cvar::Cvar<std::string> r_glForceHardware(
 static Cvar::Cvar<std::string> r_availableModes(
 	"r_availableModes", "list of available resolutions", Cvar::ROM, "");
 
+static Cvar::Cvar<std::string> r_availableDisplays(
+	"r_availableDisplays", "the displays, in r_displayIndex order, as quoted \"name (width×height)\" strings", Cvar::ROM, "");
+
+/* The display mode of a fullscreen window whose size is not the desktop's.
+Without one, SDL 3 makes a fullscreen window as large as the desktop, whatever
+size the renderer draws at. */
+static SDL_DisplayMode fullscreenMode;
+static bool useFullscreenMode = false;
+
 static Cvar::Range<Cvar::Cvar<int>> r_glDebugSeverity(
 	"r_glDebugSeverity",
 	"minimum severity of r_glDebugProfile messages (1=NOTIFICATION, 2=LOW, 3=MEDIUM, 4=HIGH)",
@@ -902,6 +911,11 @@ static bool GLimp_CreateWindow( bool fullscreen, bool bordered, const glConfigur
 		return false;
 	}
 
+	if ( !SDL_SetWindowFullscreenMode( window, useFullscreenMode ? &fullscreenMode : nullptr ) )
+	{
+		logger.Warn( "SDL_SetWindowFullscreenMode failed: %s", SDL_GetError() );
+	}
+
 	SDL_SetWindowIcon( window, icon );
 
 	SDL_DestroySurface( icon );
@@ -978,6 +992,7 @@ static bool GLimp_RecreateWindowWhenChange( const bool fullscreen, const bool bo
 	static bool currentBordered = false;
 	static int currentWidth = 0;
 	static int currentHeight = 0;
+	static SDL_DisplayID currentDisplay = 0;
 	static glConfiguration currentConfiguration = {};
 
 	if ( window == nullptr
@@ -986,10 +1001,12 @@ static bool GLimp_RecreateWindowWhenChange( const bool fullscreen, const bool bo
 		the first thing we do is to overwrite them. */
 		|| windowConfig.vidWidth != currentWidth
 		|| windowConfig.vidHeight != currentHeight
+		|| glConfig.sdlDisplayID != currentDisplay
 		|| configuration != currentConfiguration )
 	{
 		currentWidth = windowConfig.vidWidth;
 		currentHeight = windowConfig.vidHeight;
+		currentDisplay = glConfig.sdlDisplayID;
 		currentConfiguration = configuration;
 
 		GLimp_DestroyWindowIfExists();
@@ -1052,7 +1069,33 @@ static rserr_t GLimp_SetModeAndResolution( const int mode )
 
 	glConfig.sdlDisplayID = r_displayIndex->integer >= 0 && r_displayIndex->integer < numDisplays
 	                        ? displayIDs[ r_displayIndex->integer ]
-	                        : 0; // 0 indicates primary display
+	                        : SDL_GetPrimaryDisplay();
+
+	std::string displaysString;
+
+	for ( int i = 0; i < numDisplays; i++ )
+	{
+		const char *name = SDL_GetDisplayName( displayIDs[ i ] );
+		const SDL_DisplayMode *displayMode = SDL_GetDesktopDisplayMode( displayIDs[ i ] );
+		std::string label = name && *name ? name : Str::Format( "Display %d", i + 1 );
+
+		// The list quotes each name.
+		std::replace( label.begin(), label.end(), '"', '\'' );
+
+		if ( displayMode )
+		{
+			label += Str::Format( " (%dx%d)", displayMode->w, displayMode->h );
+		}
+
+		if ( !displaysString.empty() )
+		{
+			displaysString.push_back( ' ' );
+		}
+
+		displaysString += "\"" + label + "\"";
+	}
+
+	Cvar::SetValueForce( r_availableDisplays.Name(), displaysString );
 
 	SDL_free( displayIDs );
 
@@ -1603,6 +1646,67 @@ static bool IsSdlVideoRestartNeeded()
 
 /*
 ===============
+GLimp_ChooseFullscreenMode
+
+A fullscreen window as large as the desktop needs no display mode: SDL makes it a
+borderless window over the desktop. Any other size needs a display mode of that
+size, or the image fills only part of the screen. When the display has no mode of
+the asked size, a fullscreen window takes the closest one and the renderer draws at
+its size.
+===============
+*/
+static void GLimp_ChooseFullscreenMode( const bool fullscreen )
+{
+	useFullscreenMode = false;
+
+	if ( windowConfig.vidWidth == windowConfig.displayWidth && windowConfig.vidHeight == windowConfig.displayHeight )
+	{
+		return;
+	}
+
+	SDL_DisplayMode closest;
+
+	if ( !SDL_GetClosestFullscreenDisplayMode( glConfig.sdlDisplayID, windowConfig.vidWidth, windowConfig.vidHeight, 0.0f, false, &closest ) )
+	{
+		if ( fullscreen )
+		{
+			logger.Notice( "The display has no mode close to %d×%d, using the desktop's %d×%d: %s",
+				windowConfig.vidWidth, windowConfig.vidHeight, windowConfig.displayWidth, windowConfig.displayHeight, SDL_GetError() );
+			windowConfig.vidWidth = windowConfig.displayWidth;
+			windowConfig.vidHeight = windowConfig.displayHeight;
+		}
+
+		return;
+	}
+
+	bool exact = closest.w == windowConfig.vidWidth && closest.h == windowConfig.vidHeight;
+
+	if ( !exact && !fullscreen )
+	{
+		// A window can have any size; a later switch to fullscreen restarts the video.
+		return;
+	}
+
+	if ( !exact )
+	{
+		logger.Notice( "The display has no %d×%d mode, using the closest one, %d×%d",
+			windowConfig.vidWidth, windowConfig.vidHeight, closest.w, closest.h );
+		windowConfig.vidWidth = closest.w;
+		windowConfig.vidHeight = closest.h;
+	}
+
+	if ( closest.w == windowConfig.displayWidth && closest.h == windowConfig.displayHeight )
+	{
+		return;
+	}
+
+	fullscreenMode = closest;
+	useFullscreenMode = true;
+	logger.Notice( "Fullscreen display mode: %d×%d at %.2f Hz", closest.w, closest.h, closest.refresh_rate );
+}
+
+/*
+===============
 GLimp_SetMode
 ===============
 */
@@ -1636,6 +1740,8 @@ static rserr_t GLimp_SetMode( const int mode, const bool fullscreen, const bool 
 			return err;
 		}
 	}
+
+	GLimp_ChooseFullscreenMode( fullscreen );
 
 	// HACK: We want to set the current value, not the latched value
 	Cvar::ClearFlags("r_customwidth", CVAR_LATCH);
@@ -3211,7 +3317,15 @@ void GLimp_HandleCvars()
 		// Is the state we want different from the current state?
 		needToToggle = *wantFullscreen != fullscreen;
 
-		if ( needToToggle )
+		bool desktopSize = windowConfig.vidWidth == windowConfig.displayWidth
+			&& windowConfig.vidHeight == windowConfig.displayHeight;
+
+		if ( needToToggle && *wantFullscreen && !useFullscreenMode && !desktopSize )
+		{
+			// The display has no mode of the window's size: choose the closest one.
+			Cmd::BufferCommandText( "vid_restart" );
+		}
+		else if ( needToToggle )
 		{
 			if ( !SDL_SetWindowFullscreen( window, *wantFullscreen ) )
 			{
