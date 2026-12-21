@@ -37,7 +37,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 /** No case, No spaces */
 #define PRODUCT_NAME_LOWER  "unvanquished"
 
+#ifndef PRODUCT_APPID
 #define PRODUCT_APPID "net.unvanquished.Unvanquished"
+#endif
 
 #define PRODUCT_VERSION     "0.56.2"
 

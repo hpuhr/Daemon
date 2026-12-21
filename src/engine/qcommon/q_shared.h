@@ -62,7 +62,10 @@ Maryland 20850 USA.
 #define Q3_ENGINE               ENGINE_NAME " " ENGINE_VERSION
 #define Q3_ENGINE_DATE          __DATE__
 
+// A game built on the engine may name its window (the build defines it)
+#ifndef CLIENT_WINDOW_TITLE
 #define CLIENT_WINDOW_TITLE     PRODUCT_NAME
+#endif
 #define CLIENT_WINDOW_MIN_TITLE PRODUCT_NAME_LOWER
 
 
