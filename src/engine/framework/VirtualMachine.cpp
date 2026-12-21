@@ -289,10 +289,17 @@ static std::pair<Sys::OSHandle, IPC::Socket> InternalLoadModule(std::pair<IPC::S
 	}
 	char emptyEnvironment[] = {'\0', '\0'};
 	startupInfo.cb = sizeof(startupInfo);
-	if (!CreateProcessW(nullptr, &wcmdline[0], nullptr, nullptr,
-	                    TRUE, CREATE_SUSPENDED | CREATE_BREAKAWAY_FROM_JOB | CREATE_NO_WINDOW,
-	                    inheritEnvironment ? nullptr : emptyEnvironment,
-	                    nullptr, &startupInfo, &processInfo)) {
+	auto createProcess = [&](DWORD flags) {
+		return CreateProcessW(nullptr, &wcmdline[0], nullptr, nullptr, TRUE, flags,
+		                      inheritEnvironment ? nullptr : emptyEnvironment,
+		                      nullptr, &startupInfo, &processInfo);
+	};
+	// The child leaves a job of the engine's own when that job lets it. A job that does not
+	// (one of the Task Scheduler or of a game launcher) refuses with access denied: then the
+	// child stays in it, and the job above nests in it (Windows 8 and later)
+	const DWORD flags = CREATE_SUSPENDED | CREATE_NO_WINDOW;
+	if (!createProcess(flags | CREATE_BREAKAWAY_FROM_JOB)
+	    && (GetLastError() != ERROR_ACCESS_DENIED || !createProcess(flags))) {
 		CloseHandle(job);
 		Sys::Drop("VM: Could not create child process: %s", Sys::Win32StrError(GetLastError()));
 	}
