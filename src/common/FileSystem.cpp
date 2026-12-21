@@ -693,7 +693,13 @@ void File::CopyTo(const File& dest, std::error_code& err) const
 }
 void File::SetLineBuffered(bool enable, std::error_code& err) const
 {
-	if (setvbuf(fd, nullptr, enable ? _IOLBF : _IOFBF, BUFSIZ) != 0)
+#ifdef _WIN32
+	// The Windows C runtime buffers fully for _IOLBF; unbuffered, each printf is still one write
+	const int lineMode = _IONBF;
+#else
+	const int lineMode = _IOLBF;
+#endif
+	if (setvbuf(fd, nullptr, enable ? lineMode : _IOFBF, BUFSIZ) != 0)
 		SetErrorCodeSystem(err);
 	else
 		ClearErrorCode(err);
