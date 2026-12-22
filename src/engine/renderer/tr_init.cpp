@@ -693,6 +693,39 @@ Cvar::Cvar<int> r_rendererAPI( "r_rendererAPI", "Renderer API: 0: OpenGL, 1: Vul
 		return this + 1;
 	}
 
+	const RenderCommand *ScreenImageCommand::ExecuteSelf( ) const
+	{
+		R_BindFBO( GL_READ_FRAMEBUFFER, nullptr );
+
+		// glReadPixels gives the bottom row first: turn the picture upright
+		std::vector<byte> pixels( width * height * 4 ), upright( width * height * 4 );
+		glPixelStorei( GL_PACK_ALIGNMENT, 4 );
+		glReadPixels( 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data() );
+		for ( int y = 0; y < height; y++ )
+		{
+			memcpy( &upright[ y * width * 4 ], &pixels[ ( height - 1 - y ) * width * 4 ], width * 4 );
+		}
+		for ( int i = 3; i < width * height * 4; i += 4 )
+		{
+			upright[ i ] = 255;
+		}
+
+		// the parameters of the image of a shader without a script that is registered with
+		// RSF_2D | RSF_NOMIP, so that R_FindImageFile finds this one under the shader's name
+		imageParams_t imageParams = {};
+		imageParams.bits = IF_NOPICMIP;
+		imageParams.filterType = filterType_t::FT_LINEAR;
+		imageParams.wrapType = wrapTypeEnum_t::WT_CLAMP;
+		const byte *pic = upright.data();
+		image_t *image = R_CreateImage( name, &pic, width, height, 1, imageParams );
+		if ( image )
+		{
+			image->initialParams = imageParams;
+		}
+
+		return this + 1;
+	}
+
 	/*
 	==================
 	R_TakeScreenshot
@@ -776,7 +809,48 @@ ScreenshotCmd screenshotRegistration("screenshot", ssFormat_t::SSF_JPEG, "jpg");
 ScreenshotCmd screenshotTGARegistration("screenshotTGA", ssFormat_t::SSF_TGA, "tga");
 ScreenshotCmd screenshotJPEGRegistration("screenshotJPEG", ssFormat_t::SSF_JPEG, "jpg");
 ScreenshotCmd screenshotPNGRegistration("screenshotPNG", ssFormat_t::SSF_PNG, "png");
+
+// What is on the screen as an image that can be drawn, for example frozen under a dialog. It takes
+// the same picture as a screenshot asked for in the same frame. The image stays until the renderer
+// restarts, so use a new name for each.
+class ScreenImageCmd : public Cmd::StaticCmd {
+public:
+	ScreenImageCmd() : StaticCmd("screenshotImage", Cmd::RENDERER,
+		"keep the screen as an image, to draw with a shader of this name registered with RSF_2D | RSF_NOMIP") {}
+
+	void Run(const Cmd::Args& args) const override {
+		if (!tr.registered) {
+			Print("screenshotImage: renderer not initialized");
+			return;
+		}
+		if (args.Argc() != 2) {
+			PrintUsage(args, "<image name>");
+			return;
+		}
+		ScreenImageCommand *cmd = R_GetRenderCommand<ScreenImageCommand>();
+		if (!cmd) {
+			return;
+		}
+		cmd->width = windowConfig.vidWidth;
+		cmd->height = windowConfig.vidHeight;
+		Q_strncpyz(cmd->name, args.Argv(1).c_str(), sizeof(cmd->name));
+	}
+};
+ScreenImageCmd screenImageRegistration;
 } // namespace
+
+// the graphics card, its driver and the screen, for issue reports
+std::string R_GraphicsSummary()
+{
+	if ( !tr.registered )
+	{
+		return "Graphics: renderer not running\n";
+	}
+	return Str::Format( "GPU: %s (%s; %s hardware, %s driver)\nDriver: OpenGL %s\nScreen: %d×%d\n",
+		glConfig.renderer_string, glConfig.vendor_string,
+		GetGLHardwareVendorName( glConfig.hardwareVendor ), GetGLDriverVendorName( glConfig.driverVendor ),
+		glConfig.version_string, windowConfig.vidWidth, windowConfig.vidHeight );
+}
 
 //============================================================================
 

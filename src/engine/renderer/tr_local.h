@@ -3567,6 +3567,15 @@ void GLimp_LogComment_( std::string comment );
 		char       fileName[MAX_OSPATH];
 		ssFormat_t format;
 	};
+	// keeps the frame on the screen as a 2D image, which a shader of the same name with RSF_2D and
+	// RSF_NOMIP draws
+	struct ScreenImageCommand : public RenderCommand {
+		const RenderCommand *ExecuteSelf() const override;
+
+		int  width;
+		int  height;
+		char name[MAX_QPATH];
+	};
 	struct VideoFrameCommand : public RenderCommand {
 		const RenderCommand *ExecuteSelf() const override;
 
