@@ -367,9 +367,34 @@ std::string ReadHome( const std::string& path, std::error_code& err ) {
 	return err ? "" : f.ReadAll( err );
 }
 
-std::string LogText( const std::string& logFile ) {
+#ifdef _WIN32
+// The engine keeps its log file open for writing and lets others only read it: a reader must let
+// the writer go on (FILE_SHARE_WRITE), which FS::HomePath::OpenRead does not
+std::string ReadLogFile( const std::string& logFile ) {
+	std::string path = FS::Path::Build( FS::GetHomePath(), logFile );
+	HANDLE h = CreateFileW( Str::UTF8To16( path ).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+	                        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr );
+	if ( h == INVALID_HANDLE_VALUE ) {
+		return Str::Format( "(could not read %s: Windows error %lu)\n", path, GetLastError() );
+	}
+	std::string data;
+	char buffer[ 65536 ];
+	DWORD n;
+	while ( ReadFile( h, buffer, sizeof( buffer ), &n, nullptr ) && n > 0 ) {
+		data.append( buffer, n );
+	}
+	CloseHandle( h );
+	return data;
+}
+#else
+std::string ReadLogFile( const std::string& logFile ) {
 	std::error_code err;
-	std::string log = ReadHome( logFile, err );
+	return ReadHome( logFile, err );
+}
+#endif
+
+std::string LogText( const std::string& logFile ) {
+	std::string log = ReadLogFile( logFile );
 	if ( log.size() > MAX_LOG_BYTES ) {
 		log = log.substr( 0, MAX_LOG_BYTES / 4 ) + "\n[...]\n" + log.substr( log.size() - MAX_LOG_BYTES * 3 / 4 );
 	}
