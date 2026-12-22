@@ -224,6 +224,7 @@ endif()
 # Tests runnable for any engine variant
 set(ENGINETESTLIST ${COMMONTESTLIST}
     ${ENGINE_DIR}/framework/CommandSystemTest.cpp
+    ${ENGINE_DIR}/qcommon/msg_test.cpp
 )
 
 set(QCOMMONLIST

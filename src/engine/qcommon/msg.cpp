@@ -214,12 +214,19 @@ void MSG_WriteBits( msg_t *msg, int value, int bits )
 	}
 }
 
+// Never reads behind the end of the message (CVE-2017-11721). A value that is not completely
+// in the message is 0, and readcount is greater than cursize from then on.
 int MSG_ReadBits( msg_t *msg, int bits )
 {
 	int      value;
 	int      get;
 	bool sgn;
 	int      i;
+
+	if ( msg->readcount > msg->cursize )
+	{
+		return 0;
+	}
 
 	value = 0;
 
@@ -235,6 +242,12 @@ int MSG_ReadBits( msg_t *msg, int bits )
 
 	if ( msg->oob )
 	{
+		if ( msg->readcount + ( bits >> 3 ) > msg->cursize )
+		{
+			msg->readcount = msg->cursize + 1;
+			return 0;
+		}
+
 		if ( bits == 8 )
 		{
 			value = msg->data[ msg->readcount ];
@@ -264,6 +277,14 @@ int MSG_ReadBits( msg_t *msg, int bits )
 	}
 	else
 	{
+		const int maxBit = msg->cursize << 3;
+
+		if ( msg->bit + ( bits & 7 ) > maxBit )
+		{
+			msg->readcount = msg->cursize + 1;
+			return 0;
+		}
+
 		for ( i = 0; i < ( bits & 7 ); i++ )
 		{
 			value |= ( Huff_getBit( msg->data, &msg->bit ) << i );
@@ -271,7 +292,14 @@ int MSG_ReadBits( msg_t *msg, int bits )
 
 		for ( ; i < bits; i += 8 )
 		{
-			Huff_offsetReceive( msgHuff.decompressor.tree, &get, msg->data, &msg->bit );
+			Huff_offsetReceive( msgHuff.decompressor.tree, &get, msg->data, &msg->bit, maxBit );
+
+			if ( msg->bit > maxBit )
+			{
+				msg->readcount = msg->cursize + 1;
+				return 0;
+			}
+
 			value |= get << i;
 		}
 

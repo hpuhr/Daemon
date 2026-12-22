@@ -396,13 +396,20 @@ int Huff_Receive( node_t *node, int *ch, byte *fin )
 	return ( *ch = node->symbol );
 }
 
-/* Get a symbol */
-void Huff_offsetReceive( node_t *node, int *ch, byte *fin, int *offset )
+/* Get a symbol. If its code does not end before the bit maxoffset, *offset is set behind maxoffset */
+void Huff_offsetReceive( node_t *node, int *ch, byte *fin, int *offset, int maxoffset )
 {
 	bloc = *offset;
 
 	while ( node && node->symbol == INTERNAL_NODE )
 	{
+		if ( bloc >= maxoffset )
+		{
+			*ch = 0;
+			*offset = maxoffset + 1;
+			return;
+		}
+
 		if ( get_bit( fin ) )
 		{
 			node = node->right;

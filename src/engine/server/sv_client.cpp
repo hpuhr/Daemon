@@ -1272,6 +1272,13 @@ static void SV_UserMove( client_t *cl, msg_t *msg, bool delta )
 		oldcmd = cmd;
 	}
 
+	// don't move the player with commands that are not completely in the message
+	if ( msg->readcount > msg->cursize )
+	{
+		Log::Notice( "usercmds past the end of the message" );
+		return;
+	}
+
 	// save time for ping calculation
 	cl->frames[ cl->messageAcknowledge & PACKET_MASK ].messageAcked = svs.time;
 
