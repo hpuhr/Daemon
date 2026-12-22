@@ -2011,6 +2011,8 @@ void CL_Frame( int msec )
 		return;
 	}
 
+	CL_IssueFrame();
+
 	// if recording an avi, lock to a fixed fps
 	int framerate;
 	if ( ( framerate = CL_VideoRecording() ) && msec )
@@ -2359,6 +2361,8 @@ void CL_Shutdown()
 	}
 
 	recursive = true;
+
+	CL_IssueShutdown();
 
 	// quick version
 	if ( !Sys::PedanticShutdown() )

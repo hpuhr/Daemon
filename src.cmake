@@ -268,6 +268,7 @@ set(CLIENTBASELIST
     ${ENGINE_DIR}/client/cl_serverlist.cpp
     ${ENGINE_DIR}/client/cl_serverstatus.cpp
     ${ENGINE_DIR}/client/dl_main.cpp
+    ${ENGINE_DIR}/client/cl_issue.cpp
     ${ENGINE_DIR}/client/hunk_allocator.cpp
     ${ENGINE_DIR}/client/key_identification.h
     ${ENGINE_DIR}/client/keycodes.h

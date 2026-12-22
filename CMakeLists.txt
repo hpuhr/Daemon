@@ -677,6 +677,10 @@ if (BUILD_CLIENT OR BUILD_TTY_CLIENT)
     find_package(CURL REQUIRED)
     include_directories(${CURL_INCLUDE_DIRS})
     set(LIBS_CLIENTBASE ${LIBS_CLIENTBASE} ${CURL_LIBRARIES})
+    # the libcurl of the external dependencies has no TLS: issue reports are uploaded with WinHTTP
+    if (WIN32)
+        set(LIBS_CLIENTBASE ${LIBS_CLIENTBASE} winhttp)
+    endif()
 
     if (USE_MUMBLE)
         # Mumble link

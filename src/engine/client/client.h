@@ -437,6 +437,10 @@ extern Cvar::Cvar<float> cl_mumbleScale;
 //
 
 void        CL_Init();
+
+// issue reports: cl_issue.cpp
+void CL_IssueFrame();
+void CL_IssueShutdown();
 void        CL_ShutdownAll();
 void        CL_AddReliableCommand( const char *cmd );
 
