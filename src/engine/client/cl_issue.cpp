@@ -715,6 +715,33 @@ IssueReportCmd issueReportRegistration;
 
 }  // namespace
 
+// The name of the user on the computer as a player name: without the characters that userinfo
+// strings and color codes use, at most 32 bytes (games keep fewer than MAX_NAME_LENGTH, as Smokin'
+// Guns' 36 of MAX_NETNAME), not cut inside a UTF-8 character
+std::string CL_OSUserPlayerName() {
+	std::string name;
+	for ( unsigned char c : OSUserName() ) {
+		if ( c >= 0x20 && c != 0x7f && c != '\\' && c != '"' && c != ';' && c != '^' ) {
+			name += char( c );
+		}
+	}
+	while ( !name.empty() && name.back() == ' ' ) {
+		name.pop_back();
+	}
+	while ( !name.empty() && name.front() == ' ' ) {
+		name.erase( 0, 1 );
+	}
+	const size_t maxBytes = 32;
+	if ( name.size() > maxBytes ) {
+		size_t end = maxBytes;
+		while ( end > 0 && ( name[ end ] & 0xc0 ) == 0x80 ) {
+			end--;
+		}
+		name.resize( end );
+	}
+	return name;
+}
+
 // Starts the worker once the renderer runs, so that system.txt has the graphics card: it packs and
 // uploads at once what an earlier game left. Prints the worker's messages.
 void CL_IssueFrame() {

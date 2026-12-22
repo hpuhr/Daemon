@@ -440,6 +440,7 @@ void        CL_Init();
 
 // issue reports: cl_issue.cpp
 void CL_IssueFrame();
+std::string CL_OSUserPlayerName();
 void CL_IssueShutdown();
 void        CL_ShutdownAll();
 void        CL_AddReliableCommand( const char *cmd );

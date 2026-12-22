@@ -2331,6 +2331,17 @@ void CL_Init()
 
 	Cmd::ExecuteCommandBuffer();
 
+	// A player who has not chosen a name plays under the name of their user on the computer. The
+	// configs and -set have set the cvar by now; +connect of the command line comes later.
+	if ( cvar_name.Get().empty() || cvar_name.Get() == UNNAMED_PLAYER )
+	{
+		std::string name = CL_OSUserPlayerName();
+		if ( !name.empty() )
+		{
+			cvar_name.Set( name );
+		}
+	}
+
 	Cvar_Set( "cl_running", "1" );
 
 	PrintBanner( "Client Initialization Complete" )
