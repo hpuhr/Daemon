@@ -260,6 +260,24 @@ void R_AddDrawViewCmd( bool depthPass )
 
 /*
 =============
+R_AddDrawSunShadowsCmd
+=============
+*/
+void R_AddDrawSunShadowsCmd()
+{
+	DrawSunShadowsCommand *cmd = R_GetRenderCommand<DrawSunShadowsCommand>();
+
+	if ( !cmd )
+	{
+		return;
+	}
+
+	cmd->refdef = tr.refdef;
+	cmd->viewParms = tr.viewParms;
+}
+
+/*
+=============
 R_AddClearBufferCmd
 =============
 */

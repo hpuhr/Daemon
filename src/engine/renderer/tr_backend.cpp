@@ -3861,6 +3861,41 @@ const RenderCommand *DrawViewCommand::ExecuteSelf( ) const
 
 /*
 =============
+RB_DrawSunShadows
+
+Draws the depth of the models that R_RenderSunShadows() chose, seen from the sun
+=============
+*/
+const RenderCommand *DrawSunShadowsCommand::ExecuteSelf() const
+{
+	GLIMP_LOGCOMMENT( "--- DrawSunShadowsCommand::ExecuteSelf ---" );
+
+	// finish any 2D drawing if needed
+	Tess_End();
+
+	backEnd.refdef = refdef;
+	backEnd.viewParms = viewParms;
+	backEnd.projection2D = false;
+
+	R_BindFBO( tr.sunShadowFBO );
+	GL_LoadProjectionMatrix( backEnd.viewParms.projectionMatrix );
+	GL_LoadModelViewMatrix( backEnd.viewParms.world.modelViewMatrix );
+	GL_Viewport( 0, 0, tr.sunShadowFBO->width, tr.sunShadowFBO->height );
+	GL_Scissor( 0, 0, tr.sunShadowFBO->width, tr.sunShadowFBO->height );
+
+	// ensures that depth writes are enabled for the depth clear
+	GL_State( GLS_DEFAULT );
+	glClear( GL_DEPTH_BUFFER_BIT );
+
+	RB_RenderDrawSurfaces( shaderSort_t::SS_OPAQUE, shaderSort_t::SS_OPAQUE, DRAWSURFACES_ALL );
+
+	GL_CheckErrors();
+
+	return this + 1;
+}
+
+/*
+=============
 RB_DrawPostProcess
 =============
 */

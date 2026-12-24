@@ -756,6 +756,8 @@ void RE_RenderScene( const refdef_t *fd )
 		materialSystem.StartFrame();
 	}
 
+	R_RenderSunShadows( &parms );
+
 	R_RenderView( &parms );
 
 	R_RenderPostProcess();

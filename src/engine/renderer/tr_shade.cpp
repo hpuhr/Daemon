@@ -1062,6 +1062,22 @@ void Render_lightMapping( shaderStage_t *pStage )
 		gl_lightMappingShader->SetUniform_LightGrid2Bindless( GL_BindToTMU( BIND_LIGHTGRID2, deluxemap ) );
 	}
 
+	if ( glConfig.sunShadows && tess.bspSurface )
+	{
+		const float strength = backEnd.viewParms.sunShadowStrength;
+		// the shadows of the light map blend into the light of the sun between these
+		const vec4_t params = { strength, 0.3f * tr.sunlitLight, 0.65f * tr.sunlitLight, 1.0f / glConfig.sunShadows };
+		gl_lightMappingShader->SetUniform_SunShadowParams( params );
+
+		if ( strength > 0 )
+		{
+			gl_lightMappingShader->SetUniform_SunShadowMatrix( backEnd.viewParms.sunShadowMatrix );
+			gl_lightMappingShader->SetUniform_SunDirection( tr.sunDirection );
+		}
+
+		GL_BindToTMU( BIND_SUNSHADOWMAP, tr.sunShadowImage );
+	}
+
 	// bind u_GlowMap
 	if ( !!r_glowMapping->integer )
 	{

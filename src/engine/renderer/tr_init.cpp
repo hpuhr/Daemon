@@ -314,6 +314,16 @@ Cvar::Cvar<int> r_rendererAPI( "r_rendererAPI", "Renderer API: 0: OpenGL, 1: Vul
 		Util::ordinal( ssaoMode::SHOW ),
 		Util::ordinal( ssaoMode::ENABLED ) );
 
+	Cvar::Range<Cvar::Cvar<int>> r_sunShadows( "r_sunShadows",
+		"Shadows of moving models in the light of the sun: 0: off, or the size of the shadow map: 1: 1024, 2: 2048, 3: 4096",
+		Cvar::NONE, 0, 0, 3 );
+	Cvar::Range<Cvar::Cvar<float>> r_sunShadowDistance( "r_sunShadowDistance",
+		"Half the width of the area around the viewer that has sun shadows", Cvar::NONE, 1024.0f, 128.0f, 8192.0f );
+	Cvar::Range<Cvar::Cvar<float>> r_sunShadowStrength( "r_sunShadowStrength",
+		"How much of the light a sun shadow takes away", Cvar::NONE, 0.55f, 0.0f, 1.0f );
+	Cvar::Cvar<std::string> r_sunDirection( "r_sunDirection",
+		"Direction to the sun of the current map, empty without one", Cvar::ROM, "" );
+
 	cvar_t      *r_evsmPostProcess;
 
 	void AssertCvarRange( cvar_t *cv, float minVal, float maxVal, bool shouldBeIntegral )
@@ -1306,6 +1316,7 @@ std::string R_GraphicsSummary()
 
 		Cvar::Latch( r_bloom );
 		Cvar::Latch( r_SSAO );
+		Cvar::Latch( r_sunShadows );
 
 		Cvar::Latch( r_showLuma );
 

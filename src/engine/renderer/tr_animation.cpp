@@ -666,7 +666,7 @@ void R_AddMD5Surfaces( trRefEntity_t *ent )
 
 	// don't add third_person objects if not in a portal
 	personalModel = ( ent->e.renderfx & RF_THIRD_PERSON ) &&
-	  tr.viewParms.portalLevel == 0;
+	  tr.viewParms.portalLevel == 0 && !tr.viewParms.isSunShadow;
 
 	// cull the entire model if merged bounding box of both frames
 	// is outside the view frustum

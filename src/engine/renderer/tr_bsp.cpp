@@ -23,6 +23,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 // tr_bsp.c
 #include "tr_local.h"
+#include "framework/CvarSystem.h"
 #include "framework/CommandSystem.h"
 #include "GeometryCache.h"
 #include "GeometryOptimiser.h"
@@ -147,7 +148,7 @@ static void R_ColorShiftLightingBytesCompressed( byte bytes[ 8 ] )
 R_ProcessLightmap
 ===============
 */
-void R_ProcessLightmap( byte *bytes, int width, int height, int bits )
+static void R_ColorShiftLightmap( byte *bytes, int width, int height, int bits )
 {
 	if ( cannotColorShiftLighting() )
 	{
@@ -170,6 +171,60 @@ void R_ProcessLightmap( byte *bytes, int width, int height, int bits )
 			R_ColorShiftLightingBytes( &bytes[ i * 4 ] );
 		}
 	}
+}
+
+void R_CountLightMapLight( const byte *rgba, int numTexels )
+{
+	for ( int i = 0; i < numTexels; i++, rgba += 4 )
+	{
+		tr.lightMapHistogram[ ( 54 * rgba[ 0 ] + 183 * rgba[ 1 ] + 18 * rgba[ 2 ] ) >> 8 ]++;
+	}
+}
+
+void R_ProcessLightmap( byte *bytes, int width, int height, int bits )
+{
+	R_ColorShiftLightmap( bytes, width, height, bits );
+
+	if ( !( bits & ( IF_BC1 | IF_BC2 | IF_BC3 | IF_BC4 | IF_BC5 ) ) )
+	{
+		R_CountLightMapLight( bytes, width * height );
+	}
+}
+
+/*
+===============
+R_SetSunlitLight
+
+Sun shadows fall only where the light map has the light of the sun. How bright that is differs from
+level to level: take the brightness that only a tenth of the lit texels exceeds.
+===============
+*/
+static void R_SetSunlitLight()
+{
+	int lit = 0;
+	// the unused parts of the light maps are black
+	for ( int i = 4; i < 256; i++ )
+	{
+		lit += tr.lightMapHistogram[ i ];
+	}
+
+	int level = 255;
+	for ( int above = 0; level > 4 && above + tr.lightMapHistogram[ level ] < lit / 10; level-- )
+	{
+		above += tr.lightMapHistogram[ level ];
+	}
+
+	tr.sunlitLight = level / 255.0f;
+	if ( tr.worldLinearizeTexture )
+	{
+		tr.sunlitLight = convertFromSRGB( tr.sunlitLight );
+	}
+
+	const bool hasSun = !VectorCompare( tr.sunLight, vec3_origin );
+	Cvar::SetValueForce( "r_sunDirection", hasSun
+		? Str::Format( "%f %f %f", tr.sunDirection[ 0 ], tr.sunDirection[ 1 ], tr.sunDirection[ 2 ] ) : "" );
+	Log::Verbose( "sun direction: %f %f %f, sunlit light map level: %i of 255",
+		tr.sunDirection[ 0 ], tr.sunDirection[ 1 ], tr.sunDirection[ 2 ], level );
 }
 
 static int LightmapNameCompare( const char *s1, const char *s2 )
@@ -675,6 +730,11 @@ static void R_LoadLightmaps( lump_t *l, const char *bspName )
 			imageParams.bits = isDeluxeMap ? deluxeMapBits : lightMapBits;
 			imageParams.filterType = filterType_t::FT_DEFAULT;
 			imageParams.wrapType = wrapTypeEnum_t::WT_CLAMP;
+
+			if ( !isDeluxeMap )
+			{
+				R_CountLightMapLight( lightMapBuffer, internalLightMapSize * internalLightMapSize );
+			}
 
 			image_t *internalLightMap = R_CreateImage( va( isDeluxeMap ? "_internalDeluxeMap%d" : "_internalLightMap%d", i ), (const byte **)&lightMapBuffer, internalLightMapSize, internalLightMapSize, 1, imageParams );
 
@@ -4795,6 +4855,8 @@ void RE_LoadWorldMap( const char *name )
 	tr.sunDirection[ 2 ] = 0.9f;
 
 	VectorNormalize( tr.sunDirection );
+	VectorClear( tr.sunLight );
+	memset( tr.lightMapHistogram, 0, sizeof( tr.lightMapHistogram ) );
 
 	tr.worldMapLoaded = true;
 
@@ -4906,6 +4968,7 @@ void RE_LoadWorldMap( const char *name )
 	// create a static vbo for the world
 	// Do SetWorldLight() before R_CreateWorldVBO(), because the latter will use the world light values to generate materials
 	SetWorldLight();
+	R_SetSunlitLight();
 
 	R_CreateWorldVBO();
 	R_CreateClusters();

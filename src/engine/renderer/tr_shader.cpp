@@ -4248,7 +4248,7 @@ static bool ParseShader( const char *_text )
 			continue;
 		}
 		// sun parms
-		else if ( !Q_stricmp( token, "q3map_sun" ) )
+		else if ( !Q_stricmp( token, "q3map_sun" ) || !Q_stricmp( token, "q3map_sunExt" ) )
 		{
 			float a, b;
 
@@ -4318,6 +4318,8 @@ static bool ParseShader( const char *_text )
 			tr.sunDirection[ 0 ] = cosf( a ) * cosf( b );
 			tr.sunDirection[ 1 ] = sinf( a ) * cosf( b );
 			tr.sunDirection[ 2 ] = sinf( b );
+			// q3map_sunExt has two more numbers for the light mapper
+			SkipRestOfLine( text );
 			continue;
 		}
 		// noShadows
@@ -7131,6 +7133,20 @@ static void CreateInternalShaders()
 	stages[ 0 ].active = true;
 	stages[ 0 ].stateBits = GLS_DEFAULT;
 	tr.defaultShader = FinishShader();
+
+	ClearGlobalShader();
+
+	Q_strncpyz( shader.name, "<sunShadow>", sizeof( shader.name ) );
+
+	shader.noFog = true;
+	shader.cullType = cullType_t::CT_TWO_SIDED;
+	stages[ 0 ].type = stageType_t::ST_COLORMAP;
+	stages[ 0 ].bundle[ 0 ].image[ 0 ] = tr.whiteImage;
+	stages[ 0 ].active = true;
+	stages[ 0 ].stateBits = GLS_DEFAULT;
+	tr.sunShadowShader = FinishShader();
+	// FinishShader() leaves the depth to the depth pre-pass, which the shadow map does not have
+	tr.sunShadowShader->stages[ 0 ].stateBits |= GLS_DEPTHMASK_TRUE;
 }
 
 /*

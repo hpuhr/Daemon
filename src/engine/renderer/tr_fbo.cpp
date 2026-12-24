@@ -306,6 +306,18 @@ void R_InitFBOs()
 		R_CheckFBO( tr.lighttileFBO );
 	}
 
+	if ( glConfig.sunShadows )
+	{
+		tr.sunShadowFBO = R_CreateFBO( "_sunShadow", glConfig.sunShadows, glConfig.sunShadows );
+		R_BindFBO( tr.sunShadowFBO );
+		GL_fboShim.glFramebufferTexture2D( GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, tr.sunShadowImage->texnum, 0 );
+		// depth only: without this, OpenGL before 4.2 calls the frame buffer incomplete
+		glDrawBuffer( GL_NONE );
+		R_BindFBO( GL_READ_FRAMEBUFFER, tr.sunShadowFBO );
+		glReadBuffer( GL_NONE );
+		R_CheckFBO( tr.sunShadowFBO );
+	}
+
 	if ( r_liquidMapping->integer )
 	{
 		width = windowConfig.vidWidth;

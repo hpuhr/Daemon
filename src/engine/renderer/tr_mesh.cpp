@@ -134,6 +134,12 @@ int R_ComputeLOD( trRefEntity_t *ent )
 	mdvFrame_t *frame;
 	int        lod;
 
+	if ( tr.viewParms.isSunShadow )
+	{
+		// the outline of a middle level is as good, and the view from the sun has no perspective
+		return std::min( 1, tr.currentModel->numLods - 1 );
+	}
+
 	if ( tr.currentModel->numLods < 2 )
 	{
 		// model has only 1 LOD level, skip computations and bias
@@ -253,7 +259,7 @@ void R_AddMDVSurfaces( trRefEntity_t *ent )
 
 	// don't add third_person objects if not in a portal
 	personalModel = ( ent->e.renderfx & RF_THIRD_PERSON ) &&
-	  tr.viewParms.portalLevel == 0;
+	  tr.viewParms.portalLevel == 0 && !tr.viewParms.isSunShadow;
 
 	// compute LOD
 	lod = R_ComputeLOD( ent );

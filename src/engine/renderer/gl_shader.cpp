@@ -816,6 +816,10 @@ static std::string GenEngineConstants() {
 		}
 	}
 
+	if ( glConfig.sunShadows ) {
+		AddDefine( str, "r_sunShadows", 1 );
+	}
+
 	if ( r_highPrecisionRendering.Get() ) {
 		AddDefine( str, "r_highPrecisionRendering", 1 );
 	}
@@ -2531,6 +2535,10 @@ GLShader_lightMapping::GLShader_lightMapping() :
 	u_numLights( this ),
 	u_Lights( this ),
 	u_SRGB( this ),
+	u_SunShadowMap( this ),
+	u_SunShadowMatrix( this ),
+	u_SunShadowParams( this ),
+	u_SunDirection( this ),
 	u_ProfilerZero( this ),
 	u_ProfilerRenderSubGroups( this ),
 	GLDeformStage( this ),
@@ -2561,6 +2569,7 @@ void GLShader_lightMapping::SetShaderProgramUniforms( ShaderProgramDescriptor *s
 	glUniform1i( glGetUniformLocation( shaderProgram->id, "u_EnvironmentMap0" ), BIND_ENVIRONMENTMAP0 );
 	glUniform1i( glGetUniformLocation( shaderProgram->id, "u_EnvironmentMap1" ), BIND_ENVIRONMENTMAP1 );
 	glUniform1i( glGetUniformLocation( shaderProgram->id, "u_LightTiles" ), BIND_LIGHTTILES );
+	glUniform1i( glGetUniformLocation( shaderProgram->id, "u_SunShadowMap" ), BIND_SUNSHADOWMAP );
 }
 
 GLShader_lightMappingMaterial::GLShader_lightMappingMaterial() :

@@ -2934,6 +2934,12 @@ static void GLimp_EnableAvailableFeatures()
 		}
 	}
 
+	// The Material System draws the world without the uniforms of the sun shadows.
+	glConfig.sunShadows = 0;
+	if ( r_sunShadows.Get() && !( r_materialSystem.Get() && glConfig.materialSystemAvailable ) ) {
+		glConfig.sunShadows = std::min( 512 << r_sunShadows.Get(), glConfig.maxTextureSize );
+	}
+
 	/* Motion blur is enabled by cg_motionblur which is a client cvar so we have to build it in all cases,
 	unless unsupported by the hardware which is the only condition when the engine knows it is not used. */
 	glConfig.motionBlur = true;

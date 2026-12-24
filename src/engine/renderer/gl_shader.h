@@ -1533,6 +1533,52 @@ class u_DepthMap :
 	}
 };
 
+class u_SunShadowMap :
+	GLUniformSampler2D {
+	public:
+	u_SunShadowMap( GLShader* shader ) :
+		GLUniformSampler2D( shader, "u_SunShadowMap", CONST ) {
+	}
+};
+
+// world space -> shadow map
+class u_SunShadowMatrix :
+	GLUniformMatrix4f {
+	public:
+	u_SunShadowMatrix( GLShader* shader ) :
+		GLUniformMatrix4f( shader, "u_SunShadowMatrix", LEGACY ) {
+	}
+
+	void SetUniform_SunShadowMatrix( const matrix_t m ) {
+		this->SetValue( GL_FALSE, m );
+	}
+};
+
+// strength (0: no shadows in this view), light map brightness where shadows begin and are full, size of a texel
+class u_SunShadowParams :
+	GLUniform4f {
+	public:
+	u_SunShadowParams( GLShader* shader ) :
+		GLUniform4f( shader, "u_SunShadowParams", LEGACY ) {
+	}
+
+	void SetUniform_SunShadowParams( const vec4_t v ) {
+		this->SetValue( v );
+	}
+};
+
+class u_SunDirection :
+	GLUniform3f {
+	public:
+	u_SunDirection( GLShader* shader ) :
+		GLUniform3f( shader, "u_SunDirection", LEGACY ) {
+	}
+
+	void SetUniform_SunDirection( const vec3_t v ) {
+		this->SetValue( v );
+	}
+};
+
 class u_DiffuseMap :
 	GLUniformSampler2D {
 	public:
@@ -3027,6 +3073,10 @@ class GLShader_lightMapping :
 	public u_numLights,
 	public u_Lights,
 	public u_SRGB,
+	public u_SunShadowMap,
+	public u_SunShadowMatrix,
+	public u_SunShadowParams,
+	public u_SunDirection,
 	public u_ProfilerZero,
 	public u_ProfilerRenderSubGroups,
 	public GLDeformStage,

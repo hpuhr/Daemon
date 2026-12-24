@@ -998,7 +998,7 @@ void R_AddIQMSurfaces( trRefEntity_t *ent ) {
 
 	// don't add third_person objects if not in a portal
 	personalModel = (ent->e.renderfx & RF_THIRD_PERSON) &&
-	  tr.viewParms.portalLevel == 0;
+	  tr.viewParms.portalLevel == 0 && !tr.viewParms.isSunShadow;
 
 	// HACK: Never cull first-person models, due to issues with a certain model's bounds
 	// A first-person model not in the player's sight seems like something that should not happen in any case

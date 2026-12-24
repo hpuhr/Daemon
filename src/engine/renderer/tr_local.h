@@ -480,6 +480,7 @@ enum class ssaoMode {
 		BIND_ENVIRONMENTMAP1,
 		BIND_LIGHTTILES,
 		BIND_LIGHTS,
+		BIND_SUNSHADOWMAP,
 	};
 
 	enum
@@ -1389,6 +1390,10 @@ enum
 		vec3_t               visBounds[ 2 ];
 		float                zNear;
 		float                zFar;
+
+		bool                 isSunShadow; // this view draws the shadow map of the sun
+		float                sunShadowStrength; // 0 == no model casts a sun shadow into this view
+		matrix_t             sunShadowMatrix; // world space -> shadow map
 
 		int                  numDrawSurfs;
 		struct drawSurf_t    *drawSurfs;
@@ -2474,6 +2479,7 @@ enum
 		image_t    *currentRenderImage[ 2 ];
 		image_t    *currentDepthImage;
 		image_t    *depthSamplerImage;
+		image_t    *sunShadowImage;
 		image_t    *currentRenderImageMSAA;
 		image_t    *currentDepthImageMSAA;
 		image_t    *depthtile1RenderImage;
@@ -2490,6 +2496,7 @@ enum
 		FBO_t *readonlyDepthFBO;
 		FBO_t *msaaFBO;
 		FBO_t *depthtile1FBO;
+		FBO_t *sunShadowFBO;
 		FBO_t *depthtile2FBO;
 		FBO_t *lighttileFBO;
 		FBO_t *portalRenderFBO; // used with liquidMapping shader
@@ -2546,6 +2553,9 @@ enum
 
 		vec3_t         sunLight; // from the sky shader for this level
 		vec3_t         sunDirection;
+		shader_t       *sunShadowShader; // draws the models into the shadow map
+		int            lightMapHistogram[ 256 ]; // of the brightness of the light map texels of this level
+		float          sunlitLight; // brightness of light map texels in the full sun
 
 		frontEndCounters_t pc;
 		int                frontEndMsec; // not in pc due to clearing issue
@@ -2793,6 +2803,10 @@ enum
 	extern Cvar::Cvar<float> r_bloomBlur;
 	extern Cvar::Cvar<int> r_bloomPasses;
 	extern Cvar::Range<Cvar::Cvar<int>> r_SSAO;
+	extern Cvar::Range<Cvar::Cvar<int>> r_sunShadows;
+	extern Cvar::Range<Cvar::Cvar<float>> r_sunShadowDistance;
+	extern Cvar::Range<Cvar::Cvar<float>> r_sunShadowStrength;
+	extern Cvar::Cvar<std::string> r_sunDirection;
 
 	extern Cvar::Cvar<bool> r_showLuma;
 
@@ -3546,6 +3560,12 @@ void GLimp_LogComment_( std::string comment );
 		viewParms_t viewParms;
 		bool        depthPass;
 	};
+	struct DrawSunShadowsCommand : public RenderCommand {
+		const RenderCommand *ExecuteSelf() const override;
+
+		trRefdef_t  refdef;
+		viewParms_t viewParms;
+	};
 	struct SetupLightsCommand : public RenderCommand {
 		const RenderCommand *ExecuteSelf() const override;
 
@@ -3653,6 +3673,9 @@ void GLimp_LogComment_( std::string comment );
 
 	void                                R_AddSetupLightsCmd();
 	void                                R_AddDrawViewCmd( bool depthPass );
+	void                                R_AddDrawSunShadowsCmd();
+	void                                R_RenderSunShadows( viewParms_t *parms );
+	void                                R_CountLightMapLight( const byte *rgba, int numTexels );
 	void                                R_AddClearBufferCmd();
 	void                                R_AddPreparePortalCmd( drawSurf_t *surf );
 	void                                R_AddFinalisePortalCmd( drawSurf_t *surf );

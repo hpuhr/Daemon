@@ -2555,6 +2555,26 @@ static void R_CreateDepthRenderImage()
 	}
 }
 
+static void R_CreateSunShadowImage()
+{
+	if ( !glConfig.sunShadows )
+	{
+		return;
+	}
+
+	imageParams_t imageParams = {};
+	imageParams.bits = IF_NOPICMIP | IF_DEPTH24;
+	imageParams.filterType = filterType_t::FT_LINEAR;
+	imageParams.wrapType = wrapTypeEnum_t::WT_CLAMP;
+
+	tr.sunShadowImage = R_CreateImage( "*sunShadow", nullptr, glConfig.sunShadows, glConfig.sunShadows, 1, imageParams );
+
+	// texture() returns how much of the light passes, blended between four texels
+	GL_Bind( tr.sunShadowImage );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL );
+}
+
 static void R_CreatePortalRenderImage()
 {
 	if ( !r_liquidMapping->integer )
@@ -2718,6 +2738,7 @@ void R_CreateBuiltinImages()
 	R_CreateCurrentRenderImage();
 	R_CreateDepthRenderImage();
 	R_CreatePortalRenderImage();
+	R_CreateSunShadowImage();
 	R_CreateBlackCubeImage();
 	R_CreateWhiteCubeImage();
 	R_CreateColorGradeImage();

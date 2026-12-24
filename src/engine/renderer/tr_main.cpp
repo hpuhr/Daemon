@@ -1621,6 +1621,18 @@ void R_AddDrawSurf( surfaceType_t *surface, shader_t *shader, int lightmapNum, b
 
 	drawSurf_t* drawSurf = &tr.refdef.drawSurfs[ index ];
 
+	if ( tr.viewParms.isSunShadow )
+	{
+		// what lets light through, such as a muzzle flash, casts no shadow
+		if ( shader->sort != Util::ordinal( shaderSort_t::SS_OPAQUE )
+			&& shader->sort != Util::ordinal( shaderSort_t::SS_SEE_THROUGH ) )
+		{
+			return;
+		}
+
+		shader = tr.sunShadowShader;
+	}
+
 	drawSurf->entity = tr.currentEntity;
 	drawSurf->surface = surface;
 	drawSurf->shader = shader;
@@ -1647,7 +1659,7 @@ void R_AddDrawSurf( surfaceType_t *surface, shader_t *shader, int lightmapNum, b
 
 	tr.refdef.numDrawSurfs++;
 
-	if ( shader->depthShader != nullptr ) {
+	if ( shader->depthShader != nullptr && !tr.viewParms.isSunShadow ) {
 		R_AddDrawSurf( surface, shader->depthShader, 0, bspSurface );
 	}
 }
@@ -1848,6 +1860,132 @@ void R_AddEntitySurfaces()
 				Sys::Drop( "R_AddEntitySurfaces: Bad reType" );
 		}
 	}
+}
+
+/*
+=============
+R_RenderSunShadows
+
+Draws the models near the viewer into the shadow map of the sun, and gives the view what it needs to
+look the shadows up. The map itself casts no shadow here: those are in its light maps.
+=============
+*/
+void R_RenderSunShadows( viewParms_t *parms )
+{
+	parms->sunShadowStrength = 0;
+
+	if ( !glConfig.sunShadows || !tr.world || VectorCompare( tr.sunLight, vec3_origin )
+		|| ( tr.refdef.rdflags & ( RDF_NOWORLDMODEL | RDF_NOCUBEMAP ) ) )
+	{
+		return;
+	}
+
+	const float radius = r_sunShadowDistance.Get();
+	const float texel = 2.0f * radius / glConfig.sunShadows;
+
+	tr.viewParms = *parms;
+	tr.viewParms.isSunShadow = true;
+
+	// look from the sun
+	vec3_t *axis = tr.viewParms.orientation.axis;
+	VectorNegate( tr.sunDirection, axis[ 0 ] );
+	vec3_t up = { 0, 0, 1 };
+	if ( fabsf( axis[ 0 ][ 2 ] ) > 0.99f )
+	{
+		VectorSet( up, 1, 0, 0 );
+	}
+	CrossProduct( up, axis[ 0 ], axis[ 1 ] );
+	VectorNormalize( axis[ 1 ] );
+	CrossProduct( axis[ 0 ], axis[ 1 ], axis[ 2 ] );
+
+	// most of the area lies ahead of the viewer. It moves in steps of whole texels, or the edges of
+	// the shadows would crawl
+	vec3_t center;
+	VectorMA( parms->orientation.origin, 0.6f * radius, parms->orientation.axis[ 0 ], center );
+	for ( int i = 1; i < 3; i++ )
+	{
+		const float offset = DotProduct( center, axis[ i ] );
+		VectorMA( center, floorf( offset / texel ) * texel - offset, axis[ i ], center );
+	}
+
+	const float depth = 4.0f * radius;
+	VectorMA( center, 0.5f * depth, tr.sunDirection, tr.viewParms.orientation.origin );
+
+	R_RotateForViewer();
+
+	float *proj = tr.viewParms.projectionMatrix;
+	MatrixIdentity( proj );
+	proj[ 0 ] = 1.0f / radius;
+	proj[ 5 ] = 1.0f / radius;
+	proj[ 10 ] = -2.0f / depth;
+	proj[ 14 ] = -1.0f;
+
+	matrix_t viewProjection;
+	MatrixMultiply( proj, tr.viewParms.world.viewMatrix, viewProjection );
+	R_SetupFrustum2( tr.viewParms.frustum, viewProjection );
+
+	const int firstDrawSurf = tr.refdef.numDrawSurfs;
+
+	for ( int i = 0; i < tr.refdef.numEntities && r_drawentities->integer; i++ )
+	{
+		trRefEntity_t *ent = tr.currentEntity = &tr.refdef.entities[ i ];
+
+		if ( ent->e.reType != refEntityType_t::RT_MODEL
+			|| ( ent->e.renderfx & ( RF_NOSHADOW | RF_FIRST_PERSON | RF_DEPTHHACK ) ) )
+		{
+			continue;
+		}
+
+		R_RotateEntityForViewParms( ent, &tr.viewParms, &tr.orientation );
+		tr.currentModel = R_GetModelByHandle( ent->e.hModel );
+
+		if ( !tr.currentModel )
+		{
+			continue;
+		}
+
+		switch ( tr.currentModel->type )
+		{
+			case modtype_t::MOD_MESH:
+				R_AddMDVSurfaces( ent );
+				break;
+
+			case modtype_t::MOD_MD5:
+				R_AddMD5Surfaces( ent );
+				break;
+
+			case modtype_t::MOD_IQM:
+				R_AddIQMSurfaces( ent );
+				break;
+
+			default:
+				break;
+		}
+	}
+
+	// the surfaces must not wrap around in the buffer
+	if ( tr.refdef.numDrawSurfs == firstDrawSurf || tr.refdef.numDrawSurfs > MAX_DRAWSURFS )
+	{
+		tr.refdef.numDrawSurfs = firstDrawSurf;
+		return;
+	}
+
+	tr.viewParms.drawSurfs = tr.refdef.drawSurfs + firstDrawSurf;
+	tr.viewParms.numDrawSurfs = tr.refdef.numDrawSurfs - firstDrawSurf;
+
+	for ( int i = 0; i <= Util::ordinal( shaderSort_t::SS_NUM_SORTS ); i++ )
+	{
+		tr.viewParms.firstDrawSurf[ i ] = i <= Util::ordinal( shaderSort_t::SS_OPAQUE ) ? 0 : tr.viewParms.numDrawSurfs;
+	}
+
+	R_AddDrawSunShadowsCmd();
+
+	// from world space to texture coordinates and depth
+	MatrixIdentity( parms->sunShadowMatrix );
+	MatrixMultiplyTranslation( parms->sunShadowMatrix, 0.5f, 0.5f, 0.5f );
+	MatrixMultiplyScale( parms->sunShadowMatrix, 0.5f, 0.5f, 0.5f );
+	MatrixMultiply2( parms->sunShadowMatrix, viewProjection );
+	parms->sunShadowStrength = r_sunShadowStrength.Get();
 }
 
 static std::vector<char> botDebugDrawCommands;

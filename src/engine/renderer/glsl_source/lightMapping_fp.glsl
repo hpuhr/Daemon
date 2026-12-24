@@ -65,6 +65,58 @@ uniform sampler3D u_LightGrid2;
 	uniform vec3 u_MaterialColour;
 #endif
 
+#if defined(r_sunShadows) && defined(USE_LIGHT_MAPPING) && defined(USE_BSP_SURFACE) && !defined(USE_MATERIAL_SYSTEM)
+	#define USE_SUN_SHADOWS
+	uniform sampler2DShadow u_SunShadowMap;
+	uniform mat4 u_SunShadowMatrix;
+	// strength, light map brightness where shadows begin and are full, size of a texel
+	uniform vec4 u_SunShadowParams;
+	uniform vec3 u_SunDirection;
+
+	float SunShadowTap( vec3 coords )
+	{
+		#if __VERSION__ >= 130
+			return texture( u_SunShadowMap, coords );
+		#else
+			return shadow2D( u_SunShadowMap, coords ).r;
+		#endif
+	}
+
+	// How much of the static light is left where a model stands between the surface and the sun.
+	float SunShadow( vec3 position, vec3 normal, vec3 staticLight )
+	{
+		vec3 coords = ( u_SunShadowMatrix * vec4( position, 1.0 ) ).xyz;
+
+		// the shadows end softly at the border of the map
+		vec2 border = 1.0 - smoothstep( 0.42, 0.5, abs( coords.xy - 0.5 ) );
+
+		/* The light map has the shadows of the level itself: nothing takes the light of the sun away
+		where it does not come, neither there nor on a side that faces away from it. */
+		float sunlit = dot( staticLight, vec3( 0.2126, 0.7152, 0.0722 ) );
+		sunlit = smoothstep( u_SunShadowParams.y, u_SunShadowParams.z, sunlit );
+		sunlit *= smoothstep( 0.0, 0.15, dot( normal, u_SunDirection ) );
+
+		float amount = u_SunShadowParams.x * sunlit * border.x * border.y;
+
+		if ( amount <= 0.0 )
+		{
+			return 1.0;
+		}
+
+		float texel = 1.25 * u_SunShadowParams.w;
+		float light = 0.0;
+		for ( int y = -1; y <= 1; y++ )
+		{
+			for ( int x = -1; x <= 1; x++ )
+			{
+				light += SunShadowTap( coords + vec3( vec2( x, y ) * texel, 0.0 ) );
+			}
+		}
+
+		return 1.0 - amount * ( 1.0 - light / 9.0 );
+	}
+#endif
+
 #insert shaderProfiler_fp
 
 DECLARE_OUTPUT(vec4)
@@ -154,6 +206,13 @@ void main()
 		// When doing vertex lighting with full-range overbright, this reads out
 		// 1<<overbrightBits and serves for the overbright shift for vertex colors.
 		vec3 lightColor = texture2D(u_LightMap, var_TexLight).rgb;
+		#if defined(USE_SUN_SHADOWS)
+			if ( u_SunShadowParams.x > 0.0 )
+			{
+				lightColor *= SunShadow( var_Position, normalize( surfaceNormal ), lightColor );
+			}
+		#endif
+
 		lightColor *= lightFactor;
 
 		color.rgb = vec3(0.0);

@@ -160,6 +160,7 @@ struct GLConfig
 	bool FXAA; // automatically disabled when MSAA is not null
 	int  MSAA; // 0 == disabled, otherwise used as sample count
 	bool SSAO;
+	int sunShadows; // 0 == disabled, otherwise the size of the shadow map
 	bool motionBlur;
 };
 
