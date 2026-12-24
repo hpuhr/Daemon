@@ -245,6 +245,12 @@ namespace Audio {
 
     // TODO avoid more unnecessary al calls
 
+    void EnableReverb(AL::Source& source) {
+        for (int i = 0; i < N_REVERB_SLOTS; i++) {
+            source.EnableEffect(i, *reverbSlots[i].effect);
+        }
+    }
+
     void MakeLocal(AL::Source& source) {
         source.SetRelative(true);
         source.SetPosition(origin);
@@ -260,9 +266,7 @@ namespace Audio {
         source.SetPosition(position);
         source.SetVelocity(velocity);
 
-        for (int i = 0; i < N_REVERB_SLOTS; i++) {
-            source.EnableEffect(i, *reverbSlots[i].effect);
-        }
+        EnableReverb(source);
     }
 
     // Implementation for Emitter
@@ -293,6 +297,8 @@ namespace Audio {
 
         if (entityNum == listenerEntity) {
             MakeLocal(source);
+            // The sounds of the listener itself come from inside its head, but still echo around it.
+            EnableReverb(source);
         } else {
             Make3D(source, entities[entityNum].position, entities[entityNum].velocity);
         }
