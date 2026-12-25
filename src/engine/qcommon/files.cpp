@@ -64,6 +64,9 @@ static handleData_t handleTable[MAX_FILE_HANDLES];
 std::vector<missingPak_t> fs_missingPaks;
 
 static Cvar::Cvar<bool> allowRemotePakDir("client.allowRemotePakDir", "Connect to servers that load game data from directories", Cvar::TEMPORARY, false);
+// A development build has its packages as folders (name_src.dpkdir) without a checksum: with this on it
+// joins a server of a released version, loading its own package of each name the server names
+static Cvar::Cvar<bool> useLocalPaks("client.useLocalPaks", "Load the local pak of the same name when the server's version or checksum is missing", Cvar::TEMPORARY, false);
 
 static fileHandle_t FS_AllocHandle()
 {
@@ -652,6 +655,18 @@ bool FS_LoadServerPaks(const char* paks, bool isDemo)
 
 		// Keep track of all missing paks
 		const FS::PakInfo* pak = FS::FindPak(name, version, *checksum);
+		if (!pak && !isDemo && useLocalPaks.Get()) {
+			const FS::PakInfo* local = FS::FindPak(name);
+			if (local) {
+				try {
+					FS::PakPath::LoadPakExplicitWithoutChecksum(*local);
+					Log::Notice("Server pak %s %s: loaded the local version %s instead", name, version, local->version);
+					continue;
+				} catch (const std::system_error& e) {
+					Log::Warn("Failed to load the local pak %s version %s: %s", name, local->version, e.what());
+				}
+			}
+		}
 		if (!pak)
 			fs_missingPaks.push_back({std::move(name), std::move(version), *checksum});
 		else {
